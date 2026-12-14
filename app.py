@@ -1,389 +1,155 @@
+"""Entry point for Multimodal AI Assistant."""
+
+import html
 import streamlit as st
-from src.rag_chain import ask_question
 
-# -----------------------------
-# Page Configuration
-# -----------------------------
+from src.rag_chain import get_model_info
+from src.ui.components import (
+    APP_NAME,
+    APP_TAGLINE,
+    NAV_ITEMS,
+    render_brand_header,
+    render_footer,
+    render_topbar,
+)
+from src.ui.pages import (
+    render_audio_analysis,
+    render_chat,
+    render_chat_history,
+    render_dashboard,
+    render_documents,
+    render_image_analysis,
+    render_settings,
+    render_video_analysis,
+)
+from src.ui.styles import inject_styles
+from src.vector_store import get_knowledge_base_stats
+
+
 st.set_page_config(
-    page_title="JavaMind AI",
-    page_icon="☕",
+    page_title=APP_NAME,
+    page_icon="🧠",
     layout="wide",
-    initial_sidebar_state="expanded"
-)
-
-# -----------------------------
-# Session State
-# -----------------------------
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-
-# -----------------------------
-# Custom CSS
-# -----------------------------
-st.markdown("""
-<style>
-
-    /* Main background */
-    .stApp {
-        background: #f7f9fc;
-    }
-
-    /* Remove top padding */
-    .block-container {
-        padding-top: 2rem;
-        max-width: 1100px;
-    }
-
-    /* Sidebar */
-    section[data-testid="stSidebar"] {
-        background: #111827;
-        border-right: 1px solid #263244;
-    }
-
-    section[data-testid="stSidebar"] * {
-        color: #e5e7eb;
-    }
-
-    /* Logo */
-    .logo {
-        font-size: 30px;
-        font-weight: 800;
-        margin-bottom: 5px;
-    }
-
-    .logo span {
-        color: #60a5fa;
-    }
-
-    .sidebar-subtitle {
-        color: #9ca3af !important;
-        font-size: 14px;
-        margin-bottom: 25px;
-    }
-
-    /* Sidebar card */
-    .info-card {
-        background: #1f2937;
-        border: 1px solid #374151;
-        border-radius: 14px;
-        padding: 16px;
-        margin-top: 15px;
-    }
-
-    .info-title {
-        font-weight: 700;
-        margin-bottom: 8px;
-    }
-
-    .info-text {
-        color: #9ca3af !important;
-        font-size: 13px;
-        line-height: 1.6;
-    }
-
-    /* Header */
-    .main-title {
-        font-size: 38px;
-        font-weight: 800;
-        color: #111827;
-        margin-bottom: 4px;
-    }
-
-    .main-subtitle {
-        color: #6b7280;
-        font-size: 16px;
-        margin-bottom: 25px;
-    }
-
-    /* Welcome card */
-    .welcome-card {
-        background: white;
-        border: 1px solid #e5e7eb;
-        border-radius: 20px;
-        padding: 28px;
-        margin-bottom: 25px;
-        box-shadow: 0 8px 30px rgba(0,0,0,0.04);
-    }
-
-    .welcome-title {
-        font-size: 24px;
-        font-weight: 700;
-        color: #111827;
-    }
-
-    .welcome-text {
-        color: #6b7280;
-        line-height: 1.7;
-    }
-
-    /* Suggestion buttons */
-    div.stButton > button {
-        border-radius: 12px;
-        border: 1px solid #dbe3ef;
-        background: white;
-        color: #374151;
-        font-weight: 500;
-        min-height: 48px;
-        transition: 0.2s;
-    }
-
-    div.stButton > button:hover {
-        border-color: #60a5fa;
-        color: #2563eb;
-        background: #eff6ff;
-    }
-
-    /* Chat messages */
-    [data-testid="stChatMessage"] {
-        border-radius: 16px;
-        padding: 10px 15px;
-        margin-bottom: 10px;
-    }
-
-    /* Chat input */
-    [data-testid="stChatInput"] {
-        border-radius: 18px;
-    }
-
-    /* Footer */
-    .footer {
-        text-align: center;
-        color: #9ca3af;
-        font-size: 12px;
-        margin-top: 30px;
-        padding: 15px;
-    }
-
-</style>
-""", unsafe_allow_html=True)
-
-
-# -----------------------------
-# Sidebar
-# -----------------------------
-with st.sidebar:
-
-    st.markdown(
-        '<div class="logo">☕ <span>JavaMind</span> AI</div>',
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        '<div class="sidebar-subtitle">Your Core Java AI Assistant</div>',
-        unsafe_allow_html=True
-    )
-
-    if st.button("🧹 Clear Chat", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
-
-    st.markdown(
-        """
-        <div class="info-card">
-            <div class="info-title">📚 Knowledge Base</div>
-            <div class="info-text">
-                Core Java Interview Q&A<br><br>
-                Ask questions related to the uploaded
-                Core Java document.
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        """
-        <div class="info-card">
-            <div class="info-title">⚡ Powered By</div>
-            <div class="info-text">
-                • Python<br>
-                • LangChain<br>
-                • ChromaDB<br>
-                • HuggingFace Embeddings<br>
-                • Groq LLM
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        """
-        <div class="info-card">
-            <div class="info-title">💡 Tip</div>
-            <div class="info-text">
-                Ask specific questions for better
-                answers from the knowledge base.
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-# -----------------------------
-# Main Header
-# -----------------------------
-st.markdown(
-    '<div class="main-title">☕ JavaMind AI</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<div class="main-subtitle">'
-    'Learn Core Java with your AI-powered document assistant'
-    '</div>',
-    unsafe_allow_html=True
+    initial_sidebar_state="expanded",
 )
 
 
-# -----------------------------
-# Welcome Section
-# -----------------------------
-if not st.session_state.messages:
-
-    st.markdown(
-        """
-        <div class="welcome-card">
-            <div class="welcome-title">
-                👋 Welcome to JavaMind AI
-            </div>
-            <div class="welcome-text">
-                I can answer questions from your Core Java
-                Interview Q&A document. Ask me about
-                inheritance, polymorphism, abstraction,
-                encapsulation, OOP concepts and more.
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.markdown("### 💡 Try asking")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        if st.button(
-            "🔹 What is inheritance in Java?",
-            use_container_width=True
-        ):
-            st.session_state.messages.append(
-                {
-                    "role": "user",
-                    "content": "What is inheritance in Java?"
-                }
-            )
-            st.rerun()
-
-        if st.button(
-            "🔹 What is polymorphism?",
-            use_container_width=True
-        ):
-            st.session_state.messages.append(
-                {
-                    "role": "user",
-                    "content": "What is polymorphism?"
-                }
-            )
-            st.rerun()
-
-    with col2:
-        if st.button(
-            "🔹 What is encapsulation?",
-            use_container_width=True
-        ):
-            st.session_state.messages.append(
-                {
-                    "role": "user",
-                    "content": "What is encapsulation?"
-                }
-            )
-            st.rerun()
-
-        if st.button(
-            "🔹 What is abstraction?",
-            use_container_width=True
-        ):
-            st.session_state.messages.append(
-                {
-                    "role": "user",
-                    "content": "What is abstraction?"
-                }
-            )
-            st.rerun()
+def _init_session_state():
+    defaults = {
+        "active_page": "Dashboard",
+        "messages": [],
+        "doc_scope_ids": None,
+        "doc_scope_ids_needs_sync": False,
+        "top_k": 3,
+        "last_search_query": "",
+        "last_search_results": [],
+        "doc_summary": None,
+        "last_image_result": None,
+        "last_audio_result": None,
+        "last_video_result": None,
+        "vision_provider": "auto",
+        "stt_provider": "auto",
+    }
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
 
 
-# -----------------------------
-# Display Chat History
-# -----------------------------
-for message in st.session_state.messages:
-
-    with st.chat_message(
-        message["role"],
-        avatar="👤" if message["role"] == "user" else "🤖"
-    ):
-        st.markdown(message["content"])
-
-
-# -----------------------------
-# Process Suggested Questions
-# -----------------------------
-if st.session_state.messages:
-
-    last_message = st.session_state.messages[-1]
-
-    if last_message["role"] == "user":
-
-        # Check if answer already exists
-        if (
-            len(st.session_state.messages) == 1
-            or st.session_state.messages[-1]["role"] == "user"
-        ):
-
-            with st.chat_message("assistant", avatar="🤖"):
-
-                with st.spinner("Thinking..."):
-                    answer = ask_question(last_message["content"])
-
-                st.markdown(answer)
-
-                st.session_state.messages.append(
-                    {
-                        "role": "assistant",
-                        "content": answer
-                    }
-                )
+def _sync_document_scope(document_details):
+    all_ids = [doc["id"] for doc in document_details]
+    if st.session_state.doc_scope_ids is None or st.session_state.doc_scope_ids_needs_sync:
+        st.session_state.doc_scope_ids = list(all_ids)
+        st.session_state.doc_scope_ids_needs_sync = False
+    else:
+        st.session_state.doc_scope_ids = [
+            doc_id for doc_id in st.session_state.doc_scope_ids if doc_id in all_ids
+        ]
 
 
-# -----------------------------
-# Chat Input
-# -----------------------------
-question = st.chat_input(
-    "Ask anything about Core Java..."
-)
+def _get_max_upload_mb():
+    try:
+        configured = st.get_option("server.maxUploadSize")
+        return int(configured) if configured else 200
+    except Exception:
+        return 200
 
-if question:
 
-    st.session_state.messages.append(
-        {
-            "role": "user",
-            "content": question
+def main():
+    _init_session_state()
+    inject_styles()
+
+    try:
+        stats = get_knowledge_base_stats()
+    except Exception as exc:
+        st.error(f"Could not connect to the ChromaDB knowledge base: {exc}")
+        stats = {
+            "total_documents": 0,
+            "indexed_documents": 0,
+            "total_pages": 0,
+            "total_chunks": 0,
+            "documents": [],
+            "recent_documents": [],
         }
-    )
 
-    st.rerun()
+    document_details = stats["documents"]
+    _sync_document_scope(document_details)
+    model_info = get_model_info()
+    max_upload_mb = _get_max_upload_mb()
+
+    with st.sidebar:
+        render_brand_header()
+        st.markdown('<div class="ida-nav-label">Workspace</div>', unsafe_allow_html=True)
+
+        for item in NAV_ITEMS:
+            is_active = st.session_state.active_page == item["id"]
+            if st.button(
+                f"{item['icon']}  {item['label']}",
+                key=f"nav_{item['id']}",
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                if not is_active:
+                    st.session_state.active_page = item["id"]
+                    st.rerun()
+
+        st.markdown(
+            f"""
+            <div class="ida-sidebar-status">
+                <div class="ida-sidebar-status-title">Workspace Status</div>
+                <div class="ida-sidebar-status-row"><span>Indexed Items</span><strong>{stats['total_documents']}</strong></div>
+                <div class="ida-sidebar-status-row"><span>Active Context</span><strong>{len(st.session_state.doc_scope_ids)}</strong></div>
+                <div class="ida-sidebar-status-row"><span>Top-K Retrieval</span><strong>{st.session_state.top_k}</strong></div>
+                <div class="ida-sidebar-status-row"><span>LLM Model</span><strong>{html.escape(model_info['llm_model'])}</strong></div>
+            </div>
+            <p style="font-size:0.75rem; color:#64748b; margin:0.9rem 0.2rem 0 0.2rem; line-height:1.45;">
+                {html.escape(APP_TAGLINE)}
+            </p>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    active_page = st.session_state.active_page
+    render_topbar(active_page, stats, len(st.session_state.doc_scope_ids))
+
+    if active_page == "Dashboard":
+        render_dashboard(stats, st.session_state.messages)
+    elif active_page == "AI Chat":
+        render_chat(document_details, st.session_state.top_k, max_upload_mb)
+    elif active_page == "My Documents":
+        render_documents(document_details, st.session_state.top_k, max_upload_mb)
+    elif active_page == "Image Analysis":
+        render_image_analysis(max_upload_mb)
+    elif active_page == "Audio Analysis":
+        render_audio_analysis(max_upload_mb)
+    elif active_page == "Video Analysis":
+        render_video_analysis(max_upload_mb)
+    elif active_page == "Chat History":
+        render_chat_history(st.session_state.messages)
+    elif active_page == "Settings":
+        render_settings(model_info, stats, max_upload_mb)
+
+    render_footer()
 
 
-# -----------------------------
-# Footer
-# -----------------------------
-st.markdown(
-    """
-    <div class="footer">
-        JavaMind AI • RAG-based Core Java Assistant
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+if __name__ == "__main__":
+    main()
